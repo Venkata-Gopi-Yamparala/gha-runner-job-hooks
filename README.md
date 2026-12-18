@@ -33,8 +33,9 @@ detection. The new installation flow is Linux-only.
 
 ### Ephemeral GHES and CodeBuild runners
 
-The managed-agent flow is selected when `GITHUB_SERVER_URL` differs from
-`https://github.com`, or `CODEBUILD_RUNNER_TYPE=GITHUB`. An unset
+The managed-agent flow is selected when the origin of `GITHUB_SERVER_URL` is
+not `https://github.com` (a trailing slash, path, default port or letter case
+does not matter), or `CODEBUILD_RUNNER_TYPE=GITHUB`. An unset or empty
 `GITHUB_SERVER_URL` is treated as GitHub.com. Both environments require
 `STEP_CUSTOMER` and `STEP_API_KEY`; GHES also requires `STEP_SERVER_NAME`.
 Missing identity values cause the pre-hook to log a warning and skip installation.
