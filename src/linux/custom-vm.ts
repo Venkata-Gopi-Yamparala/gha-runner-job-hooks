@@ -14,6 +14,7 @@ import { fillAgentPlaceholders, readCorrelationId } from "../lib/agent-json";
 import { AGENT_LOG_GROUP, printFileGroup, printFileRaw } from "../lib/files";
 import { getGithubRunContext } from "../lib/github-context";
 import { emitLinuxMarker } from "../lib/markers";
+import { waitForPathRules } from "../lib/path-rules";
 import {
   fetchWorkflowPolicyCheck,
   handleBlockedRunPolicyEvaluation,
@@ -58,7 +59,7 @@ export async function runCustomVmPreHook(): Promise<void> {
   }
 
   logInfo("PRE-JOB HOOK: Checking for policy from Policy Store...");
-  const { hasPolicy, runPolicyEvaluation } = await fetchWorkflowPolicyCheck(
+  const { hasPolicy, pathRulesMode, runPolicyEvaluation } = await fetchWorkflowPolicyCheck(
     {
       owner: ctx.owner,
       repo: ctx.repo,
@@ -82,6 +83,7 @@ export async function runCustomVmPreHook(): Promise<void> {
     );
     emitLinuxMarker(echoCommand, `step_policy_prejob_${encoded}`);
     await sleep(3000);
+    await waitForPathRules(pathRulesMode, correlationId);
   } else {
     logInfo("No policy configured from Policy Store");
   }
