@@ -82,8 +82,14 @@ export async function runCustomVmPreHook(): Promise<void> {
       `${ctx.githubRepository}/${ctx.workflow}/${ctx.runId}`,
     );
     emitLinuxMarker(echoCommand, `step_policy_prejob_${encoded}`);
-    await sleep(3000);
-    await waitForPathRules(pathRulesMode, correlationId);
+    if (pathRulesMode === "block") {
+      // The agent writes path_rules.status after it applied the egress policy, so this wait
+      // covers the egress policy too: no fixed sleep.
+      await waitForPathRules(pathRulesMode, correlationId);
+    } else {
+      await sleep(3000);
+      await waitForPathRules(pathRulesMode, correlationId);
+    }
   } else {
     logInfo("No policy configured from Policy Store");
   }
