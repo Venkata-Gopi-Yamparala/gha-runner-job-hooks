@@ -34,6 +34,8 @@ export type PathRulesWaitOptions = {
 };
 
 const ANNOTATION_TITLE = "StepSecurity path rules";
+// The fixed wait after the pre-job signal that lets the agent apply the egress policy.
+const POLICY_GRACE_MS = 3000;
 
 // waitForPathRules waits, in block mode, until the agent reports this job's
 // path rules (the status file carrying correlationId). Audit mode does not
@@ -68,6 +70,32 @@ export async function waitForPathRules(
     }
     await sleep(Math.min(options.pollIntervalMs, options.timeoutMs - elapsedMs));
   }
+}
+
+// waitAfterPolicySignal runs after the pre-job signal for a job with a policy.
+// The agent applies the egress policy, then the path rules, and only then
+// writes path_rules.status. So in block mode a status for this job confirms
+// both and no fixed delay is needed; without one (timeout) the job still gets
+// the usual grace period for the egress policy, counted from the signal.
+export async function waitAfterPolicySignal(
+  mode: PathRulesMode | undefined,
+  correlationId: string,
+  graceMs = POLICY_GRACE_MS,
+  options: PathRulesWaitOptions = defaultWaitOptions(),
+): Promise<PathRulesWaitResult> {
+  if (mode !== "block") {
+    await sleep(graceMs);
+    return waitForPathRules(mode, correlationId, options);
+  }
+  const start = Date.now();
+  const result = await waitForPathRules(mode, correlationId, options);
+  if (result === "timeout") {
+    const remainingMs = graceMs - (Date.now() - start);
+    if (remainingMs > 0) {
+      await sleep(remainingMs);
+    }
+  }
+  return result;
 }
 
 export function parsePathRulesMode(value: unknown): PathRulesMode | undefined {

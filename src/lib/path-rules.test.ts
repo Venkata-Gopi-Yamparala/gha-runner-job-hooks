@@ -8,6 +8,7 @@ import { parseWorkflowPolicyCheckResponse } from "./policy";
 import {
   parsePathRulesMode,
   PathRulesWaitOptions,
+  waitAfterPolicySignal,
   waitForPathRules,
 } from "./path-rules";
 
@@ -109,4 +110,26 @@ test("block: an unreadable file is waited past, not trusted", async () => {
   const o = options(200);
   fs.writeFileSync(o.statusFile, "{not json");
   assert.equal(await waitForPathRules("block", JOB, o), "timeout");
+});
+
+test("after the policy signal, block mode: a confirmation ends the wait without the grace period", async () => {
+  const opts = options(2000);
+  writeStatus(opts.statusFile, applied);
+  const start = Date.now();
+  assert.equal(await waitAfterPolicySignal("block", JOB, 1000, opts), "applied");
+  assert.ok(Date.now() - start < 500);
+});
+
+test("after the policy signal, block mode: a timeout still gets the egress grace period", async () => {
+  const opts = options(100);
+  const start = Date.now();
+  assert.equal(await waitAfterPolicySignal("block", JOB, 600, opts), "timeout");
+  assert.ok(Date.now() - start >= 590, `waited ${Date.now() - start}ms`);
+});
+
+test("after the policy signal, no block mode: the grace period, then no path-rules wait", async () => {
+  const opts = options(2000);
+  const start = Date.now();
+  assert.equal(await waitAfterPolicySignal(undefined, JOB, 300, opts), "skipped");
+  assert.ok(Date.now() - start >= 290);
 });

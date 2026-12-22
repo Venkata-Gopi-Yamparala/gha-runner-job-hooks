@@ -17,7 +17,7 @@ import {
   updateLinuxAgentJsonForJob,
 } from "../lib/agent-json";
 import { emitLinuxMarker } from "../lib/markers";
-import { waitForPathRules } from "../lib/path-rules";
+import { waitAfterPolicySignal, waitForPathRules } from "../lib/path-rules";
 import {
   fetchWorkflowPolicyCheck,
   handleBlockedRunPolicyEvaluation,
@@ -130,14 +130,7 @@ export async function runEphemeralPreHook(): Promise<void> {
       `${ctx.githubRepository}/${ctx.workflow}/${ctx.runId}`,
     );
     emitLinuxMarker(echoCommand, `step_policy_prejob_${encoded}`);
-    if (pathRulesMode === "block") {
-      // The agent writes path_rules.status after it applied the egress policy, so this wait
-      // covers the egress policy too: no fixed sleep.
-      await waitForPathRules(pathRulesMode, correlationId);
-    } else {
-      await sleep(3000);
-      await waitForPathRules(pathRulesMode, correlationId);
-    }
+    await waitAfterPolicySignal(pathRulesMode, correlationId);
   } else {
     logInfo("No policy configured from policy store");
   }

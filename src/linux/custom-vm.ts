@@ -5,7 +5,6 @@ import { randomUUID } from "crypto";
 import {
   logInfo,
   requireEchoCommand,
-  sleep,
   waitForFile,
 } from "../lib/common";
 import { Config } from "../lib/config";
@@ -14,7 +13,7 @@ import { fillAgentPlaceholders, readCorrelationId } from "../lib/agent-json";
 import { AGENT_LOG_GROUP, printFileGroup, printFileRaw } from "../lib/files";
 import { getGithubRunContext } from "../lib/github-context";
 import { emitLinuxMarker } from "../lib/markers";
-import { waitForPathRules } from "../lib/path-rules";
+import { waitAfterPolicySignal } from "../lib/path-rules";
 import {
   fetchWorkflowPolicyCheck,
   handleBlockedRunPolicyEvaluation,
@@ -82,14 +81,7 @@ export async function runCustomVmPreHook(): Promise<void> {
       `${ctx.githubRepository}/${ctx.workflow}/${ctx.runId}`,
     );
     emitLinuxMarker(echoCommand, `step_policy_prejob_${encoded}`);
-    if (pathRulesMode === "block") {
-      // The agent writes path_rules.status after it applied the egress policy, so this wait
-      // covers the egress policy too: no fixed sleep.
-      await waitForPathRules(pathRulesMode, correlationId);
-    } else {
-      await sleep(3000);
-      await waitForPathRules(pathRulesMode, correlationId);
-    }
+    await waitAfterPolicySignal(pathRulesMode, correlationId);
   } else {
     logInfo("No policy configured from Policy Store");
   }
