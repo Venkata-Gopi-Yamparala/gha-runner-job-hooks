@@ -2,24 +2,13 @@ import { logInfo, logWarningAnnotation, sleep } from "./common";
 import { Config } from "./config";
 import { readJsonFile } from "./files";
 
-// ---------------------------------------------------------------------------
-// Path rules: which HTTPS methods and paths a job may use on listed hosts,
-// enforced by the agent. The agent applies them in the background after the
-// pre-job signal and writes path_rules.status when done. In block mode the
-// pre-job hook waits for that file, so the job's first step does not run
-// before the rules are in force. Like the other policy waits, a timeout or an
-// agent error does not fail the job: it continues with a warning.
-// ---------------------------------------------------------------------------
+// In block mode the pre-job hook waits until the agent has applied the policy's
+// path rules and written path_rules.status, so the first step does not run
+// without them. A timeout or an agent error does not fail the job.
 
 export type PathRulesMode = "block" | "audit";
 
-// What waitForPathRules found:
-//   applied      - the agent refuses requests the rules block
-//   not_enforced - the agent runs the rules in audit mode (this kernel cannot
-//                  refuse requests): reported, not blocked
-//   failed       - the agent could not apply the rules
-//   timeout      - no confirmation in time
-//   skipped      - no wait needed (no path rules, or audit mode)
+// not_enforced: the kernel cannot refuse requests, so the agent only reports.
 export type PathRulesWaitResult =
   | "applied"
   | "not_enforced"
@@ -37,9 +26,7 @@ const ANNOTATION_TITLE = "StepSecurity path rules";
 // The fixed wait after the pre-job signal that lets the agent apply the egress policy.
 const POLICY_GRACE_MS = 3000;
 
-// waitForPathRules waits, in block mode, until the agent reports this job's
-// path rules (the status file carrying correlationId). Audit mode does not
-// wait: nothing is refused there.
+// Audit mode does not wait: nothing is refused there.
 export async function waitForPathRules(
   mode: PathRulesMode | undefined,
   correlationId: string,
@@ -102,10 +89,6 @@ export function parsePathRulesMode(value: unknown): PathRulesMode | undefined {
   return value === "block" || value === "audit" ? value : undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 type PathRulesStatus = {
   correlationId: string;
   hash: string;
@@ -139,10 +122,7 @@ function readStatus(
     hosts: typeof raw.hosts === "number" ? raw.hosts : 0,
     error: stringField(raw.error),
   };
-  if (status.correlationId !== correlationId) {
-    return null;
-  }
-  return status;
+  return status.correlationId === correlationId ? status : null;
 }
 
 function reportStatus(status: PathRulesStatus): PathRulesWaitResult {

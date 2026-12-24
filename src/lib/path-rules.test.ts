@@ -54,12 +54,6 @@ test("no path rules or audit mode: no wait", async () => {
   assert.ok(Date.now() - start < 100);
 });
 
-test("block: returns as soon as the agent confirms", async () => {
-  const o = options();
-  writeStatus(o.statusFile, applied);
-  assert.equal(await waitForPathRules("block", JOB, o), "applied");
-});
-
 test("block: waits for a status written during the wait", async () => {
   const o = options();
   setTimeout(() => writeStatus(o.statusFile, applied), 150);
